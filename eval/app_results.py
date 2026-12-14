@@ -138,8 +138,8 @@ def retrieval_test_section(root: Path) -> dict:
         raise BuildError(f"{TEST_RUN} is not a test-split run")
     from eval.compare import compare
 
-    # per-question bootstrap, no multiplicity correction (owner, 2026-12-11; the paper-clustered, Holm-corrected numbers first reported are
-    # archived in docs/archive/2026-12-11_clustered_holm_numbers.md and recorded as a deviation in eval/PREREGISTRATION.md)
+    # per-question bootstrap, no multiplicity correction (owner, 2026-12-11; the switch from paper-clustered, Holm-corrected intervals is
+    # recorded as a deviation in eval/PREREGISTRATION.md)
     report = compare(run["rows"], PREREGISTERED_TEST_PAIRS, ("nDCG@10",), cluster=False, holm=False)
     arms = [{"arm": a, "description": arm_description(cfg["arms"][a]), "metrics": arm_metrics(run, a, RETRIEVAL_METRICS, intervals=True, per_question=True),
              "latency": latency(run, a)} for a in TEST_ARMS]

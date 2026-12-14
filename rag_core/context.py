@@ -17,7 +17,7 @@ from rag_core.schemas import Source
 
 # DESIGN DEFAULT, NOT A TUNED VALUE. Five chunks is a conventional starting point. The evaluation so far (dev split, retrieval
 # only) shows that Evidence-F1 falls as k grows while recall rises, so there is no k that is best for everything; the right
-# number needs an end-to-end answer-quality evaluation, which has not been done. See PROJECT_CONTEXT.
+# number needs an end-to-end answer-quality evaluation, which has not been done.
 DEFAULT_MAX_CHUNKS = 5
 DEFAULT_MAX_TOKENS = 3000
 PER_SOURCE_OVERHEAD_TOKENS = 40  # the <source id=... paper=... section=...> wrapper and its newlines, rounded up

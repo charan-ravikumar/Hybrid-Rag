@@ -77,7 +77,7 @@ def build(paper_sections) -> tuple:
 
 
 # Example count, derandomization and the other Hypothesis settings come from the profile that
-# tests/conftest.py loads ("ci" by default, "explore" via ADVRAG_HYPOTHESIS_PROFILE); see CLAUDE.md.
+# tests/conftest.py loads ("ci" by default, "explore" via ADVRAG_HYPOTHESIS_PROFILE).
 SETTINGS = settings()
 
 

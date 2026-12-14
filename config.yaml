@@ -131,7 +131,7 @@ tracing:                          # rag_core/tracing.py
   enabled: true                   # still needs LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY in the environment
   sample_rate: 1.0
   daily_request_cap: 150          # requests traced per day (in memory): ~10 units each x 150 x 30 days ~ the 50k units/month free tier (docs/langfuse_notes.md)
-  capture: "masked"               # masked | full | none  (see PROJECT_CONTEXT: what we send to Langfuse)
+  capture: "masked"               # masked | full | none
   trace_evaluation: false         # answer_short() and other evaluation paths do not trace unless true
   flush_timeout_seconds: 3
   exporters: ["langfuse", "otlp"] # OpenTelemetry spans over OTLP: "langfuse" (its OTLP endpoint, the LLM-trace view) and/or "otlp" (any backend, only when OTEL_EXPORTER_OTLP_ENDPOINT is set; sends no question, passage or answer text).
