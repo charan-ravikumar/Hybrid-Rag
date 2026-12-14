@@ -8,7 +8,7 @@ Free allowance: 10,000 neurons a day, 1,075 neurons per million input tokens (th
 work, ``CloudflareQuotaExhausted`` is raised: what was already written to the store stays, and a rerun continues from there.
 
 Credentials: ``CLOUDFLARE_ACCOUNT_ID`` and ``CLOUDFLARE_WORKERS_AI_TOKEN`` from the environment, read at the first request, never printed or
-logged. Only the host api.cloudflare.com is contacted, and only public text may be sent (CLAUDE.md rule 3). Import-safe: httpx is imported at
+logged. Only the host api.cloudflare.com is contacted, and only public text may be sent (public data only). Import-safe: httpx is imported at
 the first request."""
 
 from __future__ import annotations

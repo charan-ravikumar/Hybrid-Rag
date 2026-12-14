@@ -14,7 +14,7 @@ downloaded into memory (nothing is written to disk) and checked against its pinn
 archive: it is never downloaded or uploaded here.
 
 Chunks are always made by the recursive chunker with the local MiniLM tokenizer, so every collection holds the same chunk ids for a paper.
-Only public paper text is sent (CLAUDE.md rule 3). A manifest is written to runs/ingest_qdrant/<target>_<UTC>/manifest.json.
+Only public paper text is sent (public data only). A manifest is written to runs/ingest_qdrant/<target>_<UTC>/manifest.json.
 Exit codes: 0 complete and verified, 3 stopped by the Cloudflare quota or an API failure (rerun to resume), 1 verification failed."""
 
 from __future__ import annotations
