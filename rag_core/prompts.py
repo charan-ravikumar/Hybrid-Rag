@@ -13,7 +13,7 @@ Layout of the user message::
     ...the user's question, escaped...
     </question>
 
-Injection posture (see PROJECT_CONTEXT, "Prompt-injection posture"): every piece of untrusted text (source text, section and
+Injection posture: every piece of untrusted text (source text, section and
 paper names, the question) is escaped so it cannot contain a raw ``<`` or ``>``, hence cannot close or open a tag; the system
 message says that the content of <source> is data and never instructions. This reduces the risk; it does not remove it.
 """

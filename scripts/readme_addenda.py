@@ -4,8 +4,8 @@
 
 1. Arms A, D, F and G of the project's own TEST split (runs/eval/20261122T144233Z_3afc204d_test_paper): nDCG@10 per arm with a 95%
    per-question bootstrap interval, and the three pre-registered differences with a paired per-question bootstrap (5,000 resamples,
-   seed 0) and NO multiplicity correction. This replaces the paper-clustered intervals with Holm correction that were reported first;
-   those are archived in docs/archive/2026-12-11_clustered_holm_numbers.md.
+   seed 0) and NO multiplicity correction. This replaces the paper-clustered intervals with Holm correction that were reported first
+   (a dated deviation in eval/PREREGISTRATION.md).
 2. The latency the HyDE rewrite adds, from the official test retrieval run of the frozen arm R4: per-call times measured once, when each
    result was first made and cached (the Claude Haiku call, the extra Cortex embedding of the hypothetical passage), and the sequential
    sum query embedding + HyDE call + extra embedding + Qdrant search, against the same sum without the HyDE parts.

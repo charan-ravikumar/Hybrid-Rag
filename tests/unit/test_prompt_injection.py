@@ -2,7 +2,7 @@
 trusted on the way back, and that the streaming wire format cannot be forged.
 
 The prompt LAYER (escaping, delimiters) has its own tests in test_rag_core_prompts.py; these go through ``RagService`` and the HTTP API. A scripted provider stands in for the
-model, so nothing here can show that a REAL model resists an injection: only that the trust boundaries around it hold (see PROJECT_CONTEXT, "Prompt-injection posture").
+model, so nothing here can show that a REAL model resists an injection: only that the trust boundaries around it hold.
 """
 
 import html
