@@ -15,7 +15,7 @@ exponential backoff) and retries; a daily quota violation stops with ``DailyQuot
 arrives, so a rerun sends only what is missing.
 
 Key: ``GEMINI_API_KEY`` from the environment, read at the first request; never printed, logged or written. This module reads no ``.env``.
-Only public text may be sent (CLAUDE.md rule 3). Import-safe: the SDK is imported at the first request.
+Only public text may be sent (public data only). Import-safe: the SDK is imported at the first request.
 """
 
 from __future__ import annotations

@@ -15,7 +15,7 @@ Baselines
       covers answerable questions only and has no abstention recall.
 
 Questions: every answerable dev question, every unanswerable dev question, and the unanswerable questions of the old ``test`` split of
-split.json (the owner's exception for THIS generation evaluation only: docs/TODO.md). No answerable test question is read into any call.
+split.json (the owner's exception for THIS generation evaluation only). No answerable test question is read into any call.
 Short answers give Answer-F1 and abstention; long (structured) answers give citation label validity, quote checks and claim support.
 
 The judge (``generation.judge``) scores answer correctness against the references (short) and whether each claim is supported by the sources
