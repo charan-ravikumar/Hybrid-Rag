@@ -29,6 +29,11 @@ def test_a_missing_cache_raises_a_clear_error_and_never_downloads():
 @pytest.mark.slow
 def test_the_pinned_model_scores_a_relevant_passage_above_an_irrelevant_one():
     r = CrossEncoderReranker.from_config(cfg)
-    good, bad = r("What dataset do they use?", ["We evaluate on the SQuAD dataset.", "The weather is nice today."])
+    try:
+        good, bad = r("What dataset do they use?", ["We evaluate on the SQuAD dataset.", "The weather is nice today."])
+    except RuntimeError as exc:
+        if "not in the local HuggingFace cache" in str(exc):  # a fresh clone: the marker promises a skip, not a failure
+            pytest.skip(str(exc))
+        raise
     assert good > bad
     assert [round(s, 4) for s in r("What dataset do they use?", ["We evaluate on the SQuAD dataset."])] == [round(good, 4)]
