@@ -10,6 +10,7 @@
 - `LICENSE` holds only the MIT text, so that GitHub can recognise it. The attribution of the Qasper data moved to `NOTICE`.
 - A full `pytest` run on a fresh clone failed when the reranker model was not cached. That test now skips, as its marker says.
 - `# noqa` comments use a form that ruff parses (44 warnings on every CI run). No code changed.
+- `transformers` 5.25.0 instead of 5.23.0 (CVE-2026-145808, in its server command, which this project does not run).
 
 ### Added
 - `scripts/verify_evidence.py` recomputes the README's result tables from the committed per-question rows and checks every run checksum and
