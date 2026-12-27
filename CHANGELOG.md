@@ -8,6 +8,7 @@
 - The README said that the API still retrieves without Snowflake credentials. It does not: the self-check fails and queries answer 503. The README and the
   `app/bootstrap.py` docstring now say so.
 - `LICENSE` holds only the MIT text, so that GitHub can recognise it. The attribution of the Qasper data moved to `NOTICE`.
+- A full `pytest` run on a fresh clone failed when the reranker model was not cached. That test now skips, as its marker says.
 - `# noqa` comments use a form that ruff parses (44 warnings on every CI run). No code changed.
 
 ### Added
