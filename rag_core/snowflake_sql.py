@@ -145,7 +145,7 @@ class SqlApi:
             status = reply.status_code
         except ProviderError:
             raise
-        except Exception as exc:  # noqa: BLE001: a transport failure
+        except Exception as exc:  # noqa: BLE001 - a transport failure
             name = type(exc).__name__
             kind = "timeout" if "timeout" in name.lower() else "connection" if any(w in name.lower() for w in ("connect", "network", "protocol", "read")) else "other"
             raise ProviderError(kind, self.scrub(exc), error_class=name) from None
@@ -238,7 +238,7 @@ class MicroBatcher:
             missing = [i for i in range(len(batch)) if i not in cells]
             if missing:
                 raise ProviderError("other", f"{len(missing)} rows are missing from the batch result", error_class="MissingRows")
-        except Exception as exc:  # noqa: BLE001: every waiting caller must be released
+        except Exception as exc:  # noqa: BLE001 - every waiting caller must be released
             error = exc if isinstance(exc, ProviderError) else ProviderError("other", type(exc).__name__, error_class=type(exc).__name__)
             self._record(model, len(batch), started, info, error=error)
             for _, _, future in batch:
@@ -257,5 +257,5 @@ class MicroBatcher:
             self.on_statement({"model": model, "rows": rows, "seconds": round(self._clock() - started, 3), "statement_handle": info.get("statement_handle"),
                                "null_rows": null_rows, "usage": usage, "error": None if error is None else error.error_class,
                                "error_kind": None if error is None else error.kind})
-        except Exception:  # noqa: BLE001: a logging fault must not fail the batch
+        except Exception:  # noqa: BLE001 - a logging fault must not fail the batch
             pass

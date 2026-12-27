@@ -141,7 +141,7 @@ def _finish_request(state: ApiState, events: Iterator[dict] | None, acquired: bo
         state.resources.daily.release()
     try:
         state.resources.service.flush_traces()
-    except Exception:  # noqa: BLE001: tracing must never break a request
+    except Exception:  # noqa: BLE001 - tracing must never break a request
         pass
 
 
@@ -180,7 +180,7 @@ async def _sse(state: ApiState, events: Iterator[dict], acquired: bool, ticket: 
             if event["type"] == "done":
                 result = event["result"]
             yield encode_service_event(event)
-    except Exception:  # noqa: BLE001: the pipeline reports its failures as events; this is the last resort and leaks no detail
+    except Exception:  # noqa: BLE001 - the pipeline reports its failures as events; this is the last resort and leaks no detail
         yield encode_event("error", ErrorEvent(error=ErrorInfo(code="internal", message="The answer stream failed unexpectedly.", recoverable=False)))
     finally:
         with anyio.CancelScope(shield=True):  # also when the client disconnected: the generator is closed and the budget settled

@@ -49,7 +49,7 @@ class PriceError(Exception):
 
 def download(url: str = SOURCE_URL) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": "price-fetcher/1.0"})
-    with urllib.request.urlopen(request, timeout=60) as reply:  # noqa: S310: a fixed https URL
+    with urllib.request.urlopen(request, timeout=60) as reply:  # noqa: S310 - a fixed https URL
         return reply.read()
 
 

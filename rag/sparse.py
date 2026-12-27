@@ -23,7 +23,7 @@ Sparse = tuple[list[int], list[float]]
 
 
 def term_id(term: str) -> int:
-    return int.from_bytes(hashlib.sha1(term.encode("utf-8")).digest()[:4], "big")  # noqa: S324: an id, not a security hash
+    return int.from_bytes(hashlib.sha1(term.encode("utf-8")).digest()[:4], "big")  # noqa: S324 - an id, not a security hash
 
 
 def term_counts(texts: Sequence[str]) -> list[dict[str, int]]:

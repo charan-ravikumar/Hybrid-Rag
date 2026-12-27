@@ -61,7 +61,7 @@ def default_resources():
 def _build_safely(factory: Callable[[], Any]):
     try:
         return factory()
-    except Exception as exc:  # noqa: BLE001: build_resources does not raise; this keeps a broken factory from killing the server
+    except Exception as exc:  # noqa: BLE001 - build_resources does not raise; this keeps a broken factory from killing the server
         from app.bootstrap import Check, Resources, SelfCheck
         from app.guards import AppConfig
 

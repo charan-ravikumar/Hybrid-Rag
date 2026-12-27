@@ -112,7 +112,7 @@ def make_record_feedback(client: ApiClient) -> Callable[..., FeedbackResult]:
     def record(request_id: str, trace_id: str | None, value: int, comment: str | None = None) -> FeedbackResult:
         try:
             outcome = client.feedback(FeedbackRequest(request_id=request_id, trace_id=trace_id, value=int(value), comment=comment))
-        except Exception:  # noqa: BLE001: a vote must never break the page
+        except Exception:  # noqa: BLE001 - a vote must never break the page
             return FeedbackResult(False, False)
         return FeedbackResult(outcome.saved, outcome.forwarded)
 

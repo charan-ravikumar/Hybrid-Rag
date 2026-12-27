@@ -97,7 +97,7 @@ class CloudflareEmbedder:
             try:
                 reply = self._client.post(path, headers=headers, json=body, **extra)
                 status = reply.status_code
-            except Exception as exc:  # noqa: BLE001: a transport failure; the message may hold the account id
+            except Exception as exc:  # noqa: BLE001 - a transport failure; the message may hold the account id
                 status, reason = 0, type(exc).__name__
             else:
                 try:
