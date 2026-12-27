@@ -101,7 +101,7 @@ class RefreshingIndexVersion:
             self._at = self._clock()  # claims this refresh: the lock is not held while computing
         try:
             value = self._compute()
-        except Exception:  # noqa: BLE001: keep serving with the last known version
+        except Exception:  # noqa: BLE001 - keep serving with the last known version
             return self._value
         with self._lock:
             self._value = value
@@ -199,13 +199,14 @@ class RagService:
         assert result is not None  # the pipeline always ends with exactly one "done"
         return result
 
-    def _retrieval_kwargs(self, question: str, doc_ids, rerank: bool) -> dict:
-        """The retrieval arguments of every request (the frozen configuration): ONE definition for the pipeline and ``passages_only``.
-        With a query expander (the frozen transform) the transformed query is searched too; this may call the model, so it runs on the request's thread."""
+    def _retrieval_kwargs(self, question: str, doc_ids, rerank: bool, *, expand: bool = True) -> dict:
+        """The retrieval arguments of every request (the frozen configuration): ONE definition for every entry point.
+        With a query expander (the frozen transform) the transformed query is searched too; this may call the model, so it runs on the request's thread.
+        ``expand=False`` is for the entry points that promise not to call a language model: they search with the question as asked."""
         cfg = self.cfg
         kwargs = dict(mode=cfg.retrieval_mode, fusion=cfg.fusion, top_k=cfg.top_k, candidate_k=cfg.candidate_k, rerank_k=cfg.rerank_k,
                       doc_ids=None if doc_ids is None else list(doc_ids), rerank=rerank, rrf_k=cfg.rrf_k, vector_weight=cfg.vector_weight, lexical_weight=cfg.lexical_weight)
-        if self.query_expander is not None and not rerank:
+        if expand and self.query_expander is not None and not rerank:
             extra = self.query_expander(question)
             if extra:
                 kwargs["extra_queries"] = extra
@@ -213,14 +214,14 @@ class RagService:
 
     def passages_only(self, question: str, doc_ids: Sequence[str] | None = None, rerank: bool = False, *, code: str = "daily_budget_reached",
                       message: str = BUDGET_MESSAGE) -> AnswerResult:
-        """Retrieval WITHOUT any LLM call (and without cache or tracing): a degraded result carrying the retrieved passages and a typed notice. Used when the demo's
+        """Retrieval WITHOUT any LLM call, the query expander included (and without cache or tracing): a degraded result carrying the retrieved passages and a typed notice. Used when the demo's
         daily answer budget is used up. Raises ``InvalidQuestion`` for a bad question, like ``answer_stream``; a retrieval failure is a typed error in the result."""
         cleaned = self.validate_question(question)
         t0 = self._perf()
         result = AnswerResult(mode="long", degraded=True, answer=message)
         try:
-            retrieved = self.retriever.retrieve(cleaned, **self._retrieval_kwargs(cleaned, doc_ids, rerank))
-        except Exception as exc:  # noqa: BLE001: reported as a typed error, never a crash
+            retrieved = self.retriever.retrieve(cleaned, **self._retrieval_kwargs(cleaned, doc_ids, rerank, expand=False))
+        except Exception as exc:  # noqa: BLE001 - reported as a typed error, never a crash
             result.answer = RETRIEVAL_FAILED_MESSAGE
             result.errors.append(ErrorInfo(code="retrieval_failed", message=f"{type(exc).__name__} while retrieving passages"))
             result.latency_ms = Latency(total=(self._perf() - t0) * 1000.0)
@@ -234,11 +235,11 @@ class RagService:
 
     async def aretrieve_sources(self, question: str, doc_ids: Sequence[str] | None = None,
                                 rerank: bool = False) -> tuple[list[Source], float, bool]:
-        """Retrieval only (no LLM, no cache, no tracing): ``(passages labelled S1.., milliseconds, keyword search only)``. Raises ``InvalidQuestion`` for a bad question and lets a retrieval
+        """Retrieval only (no LLM call, so no query expansion; no cache, no tracing): ``(passages labelled S1.., milliseconds, keyword search only)``. Raises ``InvalidQuestion`` for a bad question and lets a retrieval
         failure propagate (the caller decides how to report it). Through the retriever's ``aretrieve`` when it has one, else in a thread."""
         cleaned = self.validate_question(question)
         t0 = self._perf()
-        kwargs = await asyncio.to_thread(self._retrieval_kwargs, cleaned, doc_ids, rerank)  # the expander may call the model
+        kwargs = self._retrieval_kwargs(cleaned, doc_ids, rerank, expand=False)
         aretrieve = getattr(self.retriever, "aretrieve", None)
         retrieved = await (aretrieve(cleaned, **kwargs) if aretrieve is not None else asyncio.to_thread(self.retriever.retrieve, cleaned, **kwargs))
         return to_sources(retrieved.hits), (self._perf() - t0) * 1000.0, bool(getattr(retrieved, "lexical_only", False))
@@ -256,7 +257,7 @@ class RagService:
         name = PROMPT_NAMES[mode]
         try:
             return self.prompts.resolve(name)
-        except Exception as exc:  # noqa: BLE001: never block an answer on the prompt store
+        except Exception as exc:  # noqa: BLE001 - never block an answer on the prompt store
             fallback = LocalPromptStore().resolve(name)
             fallback.source, fallback.fallback_kind, fallback.fallback_reason = "local_fallback", "fetch_error", f"resolve_failed:{type(exc).__name__}"
             return fallback
@@ -394,7 +395,7 @@ class RagService:
         with trace.span("retrieve", as_type="retriever", input=self.capture.question(question)) as span:
             try:
                 retrieved = self.retriever.retrieve(question, **self._retrieval_kwargs(question, doc_ids, rerank))
-            except Exception as exc:  # noqa: BLE001: reported as a typed error, never a crash
+            except Exception as exc:  # noqa: BLE001 - reported as a typed error, never a crash
                 failure = exc
                 span.update(level="ERROR", status_message=f"{type(exc).__name__} while retrieving passages")
             else:
@@ -517,7 +518,7 @@ class RagService:
                 yield {"type": "error", "error": result.errors[-1]}
                 yield {"type": "done", "result": result}
                 return
-            except Exception as exc:  # noqa: BLE001: a bug must not crash the UI; it is reported with its class name only
+            except Exception as exc:  # noqa: BLE001 - a bug must not crash the UI; it is reported with its class name only
                 result.degraded, result.answer = True, DEGRADED_MESSAGE
                 result.errors.append(ErrorInfo(code="internal", message=f"{type(exc).__name__} in the generation path"))
                 result.latency_ms = Latency(retrieve=retrieve_ms, first_token=first_token_ms, total=elapsed())
