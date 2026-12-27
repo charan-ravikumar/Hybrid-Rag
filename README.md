@@ -1,123 +1,155 @@
-# Advanced RAG
+# Hybrid RAG: cited question answering over scientific papers
 
-[![CI](https://github.com/charan-ravikumar/Advanced-Rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/charan-ravikumar/Advanced-Rag/actions/workflows/ci.yml)
+[![CI](https://github.com/charan-ravikumar/Hybrid-Rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/charan-ravikumar/Hybrid-Rag/actions/workflows/ci.yml)
 
-Question answering over scientific papers ([Qasper](https://allenai.org/data/qasper)): hybrid retrieval, answers with verified citations, a FastAPI service and a Streamlit client.
+Ask a question about a research paper and get an answer in which every claim carries a word-for-word quote that code has checked against the source. The system says so when the paper does not contain the answer.
 
-- **Retrieval**: dense vector search (Snowflake Arctic embeddings, with the paper and section title in each chunk, and a HyDE rewrite of the question) plus BM25 keyword search, both on Qdrant Cloud, fused with weighted reciprocal rank fusion (RRF).
-- **Answers**: Claude on Snowflake Cortex behind a gateway with timeouts, bounded retries, a circuit breaker and typed errors. Answers are structured claims, each citing the passages it relies on with a word-for-word quote. Every citation and quote is checked against the passages that were sent, and the model may abstain.
-- **Service**: async FastAPI endpoints, Pydantic schemas, answers as server-sent events, rate limits, strict input validation, OpenAPI docs.
-- **Evaluation**: offline retrieval and generation evaluation with a pre-registered protocol, paired bootstrap comparisons and a single run on Qasper's official test set.
+The project covers the whole path: ingestion, hybrid retrieval, a guarded LLM gateway, an async API, a UI, and an evaluation that decided which techniques to keep. Several popular ones were measured and left out.
+
+| Measured once on Qasper's official test set (416 papers, 1,450 questions) | Baseline | This system |
+|---|---|---|
+| Retrieval, nDCG@10 (1,208 answerable questions) | 0.476 [0.459, 0.494] | **0.598 [0.581, 0.615]** |
+| Answers, official Answer-F1 | 33.63 (LED-base, published 2021) | **54.97 [52.94, 56.99]** |
+
+Check these numbers yourself in a few seconds, without API keys or models:
+
+```bash
+pip install numpy && python scripts/verify_evidence.py
+```
+
+**Stack:** Python 3.13, FastAPI, Qdrant Cloud, Snowflake Cortex (Arctic embeddings, Claude), Streamlit, OpenTelemetry, Langfuse, Docker, GitHub Actions.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    UI[Streamlit app<br/>app/] -->|HTTP / SSE| API
-    subgraph Server["API process (no local model, no local index)"]
-        API[FastAPI<br/>api/] --> SVC[RagService<br/>rag_core/]
-        SVC --> RET[Retriever: dense + BM25,<br/>weighted RRF fusion<br/>rag/]
+    UI[Streamlit client] -->|HTTP / SSE| API
+    subgraph Server["API process: loads no model, holds no index"]
+        API[FastAPI] --> SVC[RagService]
+        SVC --> RET[Retriever]
     end
     subgraph Snowflake["Snowflake Cortex"]
-        EMB[AI_EMBED<br/>Arctic embeddings]
-        LLM[AI_COMPLETE<br/>HyDE rewrite and answers]
+        EMB[Arctic embeddings]
+        LLM[Claude: HyDE passage, answers]
     end
     subgraph Qdrant["Qdrant Cloud"]
-        COL[(dense + bm25 vectors)]
+        COL[(dense + BM25 vectors)]
     end
-    SVC -->|rewrite, answer| LLM
+    SVC -->|gateway: timeout, retry, breaker| LLM
     RET -->|query vectors| EMB
-    RET -->|search| COL
+    RET -->|two searches per query| COL
 ```
 
-The Streamlit app is only a client of the API. Every model call goes to Snowflake Cortex and Qdrant is the only index, so the API process loads no model.
-
-## How a question is answered
+One question, end to end:
 
 ```mermaid
 flowchart LR
-    Q[Question] --> G[Validation, rate limit, daily budget]
+    Q[Question] --> G[Validation, rate limit,<br/>queue limit, daily budget]
     G --> C{Answer cache}
     C -- hit --> A
-    C -- miss --> H[HyDE rewrite]
-    H --> E[Embed]
-    E --> V[Vector search]
-    G --> L[BM25 search]
-    V --> F[Weighted RRF fusion]
-    L --> F
-    F --> X[Token-budgeted context]
-    X --> LLM[LLM gateway]
-    LLM --> A[Structured claims with checked quotes, or abstention]
+    C -- miss --> H[HyDE: a hypothetical<br/>answer passage]
+    H --> S["Dense + BM25 search<br/>for the question and the passage"]
+    S --> F[Weighted RRF over<br/>four ranked lists]
+    F --> X[Top 5 passages,<br/>token budget]
+    X --> L[LLM with a per-request<br/>JSON schema]
+    L --> V[Check every citation<br/>and quote in code]
+    V --> A[Cited claims, or abstention]
 ```
 
-- **Ingestion** ([rag/ingestion.py](rag/ingestion.py), [scripts/ingest.py](scripts/ingest.py)): offset-preserving chunking, deterministic chunk ids, incremental upserts, and an ingest signature that refuses to write to a store built with different chunking code.
-- **Retrieval** ([rag/retriever.py](rag/retriever.py), [rag/fusion.py](rag/fusion.py)): one `Retriever` used by both the service and the evaluation runner, with per-stage latency.
-- **Generation** ([rag_core/](rag_core)): `LLMGateway` with a per-call timeout, retry with backoff and jitter, a circuit breaker and typed errors. The answer is requested with a per-request JSON schema whose source ids are the ids that were sent ([rag_core/claims.py](rag_core/claims.py)); a reply that does not follow it is reported as invalid and the passages are shown instead. Only complete, cited answers are cached.
-- **Safety and cost**: prompt-injection escaping of questions and passages, a daily answer budget, per-key rate limits, masked tracing by default. API keys are read from the environment only and are never logged.
-- **Tracing**: optional OpenTelemetry tracing ([rag_core/otel_tracing.py](rag_core/otel_tracing.py)) exported to Langfuse and, optionally, any OTLP backend. A tracing failure never changes an answer.
+## What each technique was worth
+
+Each step was compared with the one before it on 870 development questions (281 papers) under a rule written down before the run: adopt it only if the 95% interval of the paired difference is above zero.
+
+| Step | nDCG@10 | Difference [95% interval] | Decision |
+|---|---|---|---|
+| R0: MiniLM embeddings, dense + BM25, weighted RRF | 0.457 | | baseline |
+| R1: Snowflake Arctic embeddings | 0.488 | vs R0: +0.032 [+0.018, +0.045] | adopted |
+| R2: paper and section title in each chunk | 0.528 | vs R1: +0.040 [+0.028, +0.051] | adopted |
+| R3: LLM query rewriting | 0.503 | vs R2: -0.025 [-0.040, -0.010] | **rejected: it made retrieval worse** |
+| R4: HyDE | 0.559 | vs R2: +0.031 [+0.018, +0.043] | adopted |
+
+Also tested and not adopted, on smaller development sets: Qwen3 embeddings (no gain, higher latency), a cheaper answer model (one tenth of the cost, but the quality loss could not be ruled out), and int8 and adaptive reranking.
+
+The plain cross-encoder reranker is a mixed result. It helped on one held-out split (0.456 to 0.514) and not on the development set used to test the faster variants (0.500 without, 0.481 with). It also took about 1.2 s per query on a CPU. It is available in the code and is not served.
+
+## Engineering decisions
+
+| Decision | Why | Cost |
+|---|---|---|
+| Dense and BM25 search together | Questions mix paraphrase with exact names of datasets and methods | Two searches per query, run at the same time |
+| RRF instead of adding scores | It uses only ranks, so cosine similarity and BM25 need no calibration | Ignores how large a score gap is |
+| HyDE at query time | +0.031 nDCG@10 in the ablation above | One more model call before the search: retrieval p50 went from 0.9 s to 3.2 s |
+| Claims as structured output with quotes | A citation number alone does not show support; a quote can be checked in code | Longer replies; long answers are asked for a second time if the format is invalid |
+| No failover after the first token | Joining two models' text would produce an answer neither wrote | The client gets a typed error and the partial answer |
+| Bounded queue that answers 503 | Without it, overload pushed p95 latency to about 28 s | Clients must retry |
+| Retrieved passages when the budget or the model is gone | The user still gets something true | Lower retrieval quality, because HyDE is skipped too |
+
+## Evaluation
+
+The protocol, the arms and the decision rule were written before the run ([eval/PREREGISTRATION_final.md](eval/PREREGISTRATION_final.md)), the configuration was frozen, and the official test set was opened once through [eval/heldout.py](eval/heldout.py). Intervals are 95% bootstrap intervals over questions.
+
+**Retrieval** (1,208 answerable questions with annotated evidence, top 10 passages, no reranker):
+
+| Setup | nDCG@10 | Evidence-F1@10 |
+|---|---|---|
+| Baseline (R0) | 0.476 [0.459, 0.494] | 0.151 [0.145, 0.157] |
+| **Served (R4)** | **0.598 [0.581, 0.615]** | **0.175 [0.169, 0.181]** |
+
+**Answers** (all 1,450 questions, Qasper's official metrics, 0 to 100):
+
+| System | Answer-F1 | Evidence-F1 |
+|---|---|---|
+| **This system**, 5 passages sent | **54.97 [52.94, 56.99]** | **51.39 [49.53, 53.19]** |
+| Same model, whole paper sent, no retrieval | 58.76 [56.89, 60.62] | |
+| LED-base, published ([Dasigi et al., 2021](https://arxiv.org/abs/2105.03011)) | 33.63 | 29.85 |
+| Human, published | 60.92 | 71.62 |
+
+How to read this:
+
+- **Sending the whole paper scores higher.** Retrieval gives up 3.8 points of Answer-F1 and costs about a third as much per correct answer ($0.012 against $0.042). On one short paper long context wins; retrieval pays off on cost, and is the only option when the source does not fit in the context.
+- **LED-base is a reference point, not a like-for-like baseline.** It is a fine-tuned 2021 model, and part of the gap simply reflects a newer language model.
+- **Deviations are recorded, not hidden.** One of them changed how an earlier split was reported after its results were known. The original numbers are in [docs/archive](docs/archive/2026-12-11_clustered_holm_numbers.md).
+
+`scripts/verify_evidence.py` recomputes the tables on this page from the per-question rows in [runs/](runs), checks the run folders' checksums and the hash of every pre-registration, and runs in CI. It does not repeat the model calls. Every other published number is in [docs/CLAIMS_LOG.md](docs/CLAIMS_LOG.md) with its run folder and scope.
+
+## Load tests
+
+`POST /v1/retrieve` only: no model call, no reranker. Open loop, 30 s per rate, two runs each, API and load generator on one Apple M1. "Sustained" means the highest rate within the p95 limit with at most 1% failed requests.
+
+| Store | p95 limit | Sustained requests/s, before | After | What changed |
+|---|---|---|---|---|
+| Local Chroma | 300 ms | 20 and 20 | 35 and 50 | Global lock removed, legs in parallel, bounded worker pools |
+| Qdrant Cloud (served) | 1,000 ms | 5 and 5 | 10 and 20 | 16 database workers instead of 4 |
+
+At 20 requests/s on Chroma, p95 went from 164 and 92 ms to 36 and 32 ms. These are results from one laptop, not a capacity promise. They were measured with local MiniLM query embeddings, so they do not include Cortex embedding time.
 
 ## API
 
-Interactive docs at `/docs` once the server is running. Errors are `{"error": {"code", "message"}}`.
+Interactive documentation is at `/docs`. Errors are `{"error": {"code", "message"}}`.
 
 | Method and path | What it does |
 |---|---|
-| `POST /v1/ask` | the answer as server-sent events: `sources`, then `token` events, then `done` |
+| `POST /v1/ask` | the answer as server-sent events: `sources`, `token` events, `done` |
 | `POST /v1/answer` | the same pipeline as one JSON body |
-| `POST /v1/retrieve` | retrieval only: the best passages, no model call |
+| `POST /v1/retrieve` | hybrid search with the question as asked: passages only, no model call, so no HyDE |
 | `POST /v1/feedback` | a thumbs up or down for an answer |
-| `GET /v1/health` | liveness |
-| `GET /v1/ready` | readiness, with a self-check of the index, models and keys |
-| `GET /v1/meta` | what is running, the limits and the daily budget |
-| `GET /v1/observability` | the shared Langfuse metrics snapshot |
+| `GET /v1/health`, `/v1/ready`, `/v1/meta` | liveness; readiness with a self-check; limits and daily budget |
+| `GET /v1/observability` | a cached snapshot of the Langfuse metrics |
 
-- **Order of checks:** authentication, readiness, per-key rate limit (429), question validation (422), queue limit (503), daily budget.
-- **Rate limiting** ([api/limits.py](api/limits.py)): per session id or client address; limits come from `app.*` in [config.yaml](config.yaml).
-- **Validation** ([api/schemas.py](api/schemas.py)): unknown fields are refused, ids must be plain tokens, bodies over 16 KB are rejected, and control characters are removed from the question.
-- **Authentication:** none by default. Set `ADVRAG_API_TOKEN` to require `Authorization: Bearer <token>` on everything except `/v1/health`.
+A query passes these checks in order: authentication (optional bearer token), readiness, rate limit (429), validation (422), queue limit (503), daily budget.
 
 ```bash
 curl -N -X POST http://127.0.0.1:8000/v1/ask -H "Content-Type: application/json" -d '{"question": "What dataset do they use?"}'
 ```
 
-## Evaluation
+## Run it
 
-The configuration was frozen with a protocol written before the run ([eval/PREREGISTRATION_final.md](eval/PREREGISTRATION_final.md)), then measured once on Qasper's official test set (416 papers, 1,450 questions), opened only through [eval/heldout.py](eval/heldout.py). Brackets are 95% bootstrap intervals over questions. The test text is not in the repository.
-
-**Retrieval** (1,208 answerable questions with annotated evidence, 10 passages retrieved, hybrid search, no reranker):
-
-| Setup | Embeddings | Chunk text | Query | nDCG@10 | Evidence-F1@10 |
-|---|---|---|---|---|---|
-| Baseline | MiniLM | raw | as asked | 0.476 [0.459, 0.494] | 0.151 [0.145, 0.157] |
-| **Served** | Arctic (Cortex) | title and section header | HyDE | **0.598 [0.581, 0.615]** | **0.175 [0.169, 0.181]** |
-
-**Answers** (all 1,450 questions, official Qasper metrics, 0-100 scale):
-
-| System | Answer-F1 | Evidence-F1 |
-|---|---|---|
-| **This system** (5 retrieved passages sent) | **54.97 [52.94, 56.99]** | **51.39 [49.53, 53.19]** |
-| Whole paper as context, no retrieval | 58.76 [56.89, 60.62] | |
-| LED-base, published ([Dasigi et al., 2021](https://arxiv.org/abs/2105.03011)) | 33.63 | 29.85 |
-| Human, published | 60.92 | 71.62 |
-
-Giving the model the whole paper scores 3.8 points higher on Answer-F1 but costs about three times as much per correct answer. LED-base is a fine-tuned 2021 model, so it is a reference point and not a like-for-like comparison.
-
-The served app uses the same configuration; only the corpus differs (the 281 development papers instead of the 416 test papers).
-
-Method:
-
-- Train/dev/test splits are by paper, not by question.
-- Arms, metrics, comparisons and the decision rule are fixed in advance; deviations are appended, never rewritten.
-- Paired per-question bootstrap, 5,000 resamples ([eval/compare.py](eval/compare.py)).
-- Retrieval evaluation calls only `Retriever.retrieve`: no model, no network.
-
-## Quick start
-
-Requires Python 3.13.
+Requires Python 3.13, a Qdrant Cloud cluster (the free tier is enough) and a Snowflake account with Cortex. Without them the server starts, `/v1/ready` lists what is missing and queries answer 503. If the embedding service fails while running, search falls back to keywords and the response says so.
 
 ```bash
 python3.13 -m venv .venv
 .venv/bin/pip install -r requirements.lock && .venv/bin/pip install -e . --no-deps
+cp .env.example .env     # then fill in the values you have
 
 # Only if the Qdrant collection does not exist yet (needs the QDRANT_* and SNOWFLAKE_* variables; resumable)
 .venv/bin/python scripts/ingest.py --strategy recursive
@@ -126,74 +158,47 @@ python3.13 -m venv .venv
 .venv/bin/python -m streamlit run app/streamlit_app.py                  # terminal 2: the UI
 ```
 
-On Windows, use `python -m venv .venv` and `.venv\Scripts\python.exe` in place of `.venv/bin/python`.
+On Windows, use `.venv\Scripts\python.exe` in place of `.venv/bin/python`. With Docker: `docker compose up --build` (ports are published on 127.0.0.1 only).
 
-Without Snowflake credentials the API still retrieves and the app shows the passages. Keep the API bound to 127.0.0.1 unless `ADVRAG_API_TOKEN` is set.
+| Variable | Purpose |
+|---|---|
+| `QDRANT_CLUSTER_ENDPOINT`, `QDRANT_API_KEY` | the index ([runbook](docs/runbook_qdrant.md)) |
+| `SNOWFLAKE_ACCOUNT_URL`, `SNOWFLAKE_PAT`, `SNOWFLAKE_WAREHOUSE` (optional) | embeddings, HyDE and answers |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | optional tracing |
+| `ADVRAG_API_TOKEN`, `ADVRAG_API_URL`, `APP_ACCESS_CODE` | optional API token, API address for the UI, page access code. Export these in the shell: they are not read from `.env` |
 
-### Configuration
+All other settings are in [config.yaml](config.yaml). To host the UI, see [docs/deploy_streamlit.md](docs/deploy_streamlit.md).
 
-Settings live in [config.yaml](config.yaml). Environment variables (`.env.example` lists the names only):
-
-| Variable | Read by | Purpose |
-|---|---|---|
-| `QDRANT_CLUSTER_ENDPOINT`, `QDRANT_API_KEY` | API | the index ([runbook](docs/runbook_qdrant.md)) |
-| `SNOWFLAKE_ACCOUNT_URL`, `SNOWFLAKE_PAT` | API | query embeddings, the HyDE rewrite and answers |
-| `SNOWFLAKE_WAREHOUSE` | API | optional; otherwise the user's default warehouse |
-| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | API | optional tracing and metrics |
-| `ADVRAG_API_TOKEN` | API and UI | optional shared bearer token |
-| `ADVRAG_API_URL` | UI | where the API is (default `http://127.0.0.1:8000`) |
-| `APP_ACCESS_CODE` | UI | optional access code for the page |
-
-`APP_ACCESS_CODE`, `ADVRAG_API_TOKEN` and `ADVRAG_API_URL` are not read from `.env` by the Python entry points: export them in the shell.
-
-### Tests
+## Tests
 
 ```bash
-pytest --fast -p no:cacheprovider -q -rs   # everyday run, skips tests marked slow
-pytest -p no:cacheprovider -q -rs          # full run
+pytest --fast -p no:cacheprovider -q     # about a minute; blocks network access, uses fake providers
+python scripts/verify_evidence.py        # the published numbers against the evidence
 ```
 
-The suite is hermetic: it blocks non-loopback network access and uses fake providers instead of real keys.
-
-## Docker
-
-`compose.yaml` runs the API and the UI from one image. The image holds code and packages only; the index and API keys are supplied at run time.
-
-```bash
-docker compose run --rm --build ingest   # only if the collection does not exist yet
-docker compose up --build                # API on http://127.0.0.1:8000/docs, UI on http://127.0.0.1:8501
-docker compose down
-```
-
-Ports are published on `127.0.0.1` only. Put the Qdrant and Snowflake variables in your shell or a `.env` file. A hosted copy can run on Streamlit Community Cloud: see [docs/deploy_streamlit.md](docs/deploy_streamlit.md).
-
-## Continuous integration
-
-Pull requests and pushes to `main` run [ci.yml](.github/workflows/ci.yml): ruff, mypy on `rag_core`, the fast tests, Qdrant and Postgres integration tests against service containers, a Docker build with a smoke test, and `pip-audit` on the runtime lock. Ignored advisories are listed with their reasons in [pip-audit-ignore.txt](.github/pip-audit-ignore.txt).
+CI runs ruff, mypy on the answer path, the fast tests, the evidence check, integration tests against real Qdrant and Postgres containers, a Docker smoke test and pip-audit.
 
 ## Repository map
 
 | Path | What it holds |
 |---|---|
-| [rag/](rag) | chunking, embedders, lexical index, fusion, retriever, ingestion |
-| [rag_core/](rag_core) | answer path: service, gateway, prompts, structured claims, cache, tracing |
-| [api/](api) | FastAPI service and its Python client |
-| [db/](db) | the stores: Qdrant (served), local Chroma (offline) and Postgres (experimental) |
-| [app/](app) | Streamlit app, a client of the API |
-| [eval/](eval) | pre-registrations, runners, metrics, paired comparison, datasets |
-| [scripts/](scripts) | ingestion, builds, diagnostics |
-| [observability/](observability) | logging setup, Grafana dashboard and alert rules |
-| [tests/](tests) | unit, property and integration tests |
-| [docs/](docs) | runbooks and deployment notes |
+| [rag/](rag) | chunking, embedders, fusion, retriever, query transforms, ingestion |
+| [rag_core/](rag_core) | answer path: service, LLM gateway, structured claims, citation checks, cache, tracing |
+| [api/](api), [app/](app) | FastAPI service; Streamlit client |
+| [db/](db) | stores: Qdrant (served), Chroma (offline), Postgres with pgvector (experiment) |
+| [eval/](eval), [runs/](runs) | protocols, runners, metrics; the saved results of every run |
+| [tests/](tests), [docs/](docs) | unit, property and integration tests; runbooks, claims log |
+
+Good places to start reading: [rag/retriever.py](rag/retriever.py), [rag_core/gateway.py](rag_core/gateway.py) and [rag_core/claims.py](rag_core/claims.py).
 
 ## Limitations
 
-- Answer quality is measured on one benchmark with token-overlap metrics, and repeating a run does not reproduce the answers exactly.
-- One process: rate limits and the daily budget are in memory, and there are no user accounts, only an optional shared token.
+- Quality is measured on one benchmark with token-overlap metrics, and a repeated run does not reproduce the answers exactly.
+- The served corpus is small (281 papers). Larger corpora have not been measured.
+- HyDE runs before the search starts. Searching with the original question while the passage is being written would save time and has not been tried.
+- Rate limits and the daily budget live in one process's memory. Several replicas would each count on their own.
 - Prompt-injection defences are tested with scripted providers, not measured against a real model.
-- The served corpus is small (281 papers); behaviour at a larger scale has not been measured.
-- HyDE adds latency: one extra model call and one extra embedding before the search can start.
 
 ## License
 
-Code: MIT ([LICENSE](LICENSE)). Data: Qasper (Dasigi et al., 2021, Allen Institute for AI), CC BY 4.0; the Qasper files in `eval/datasets/` keep that license.
+Code: MIT ([LICENSE](LICENSE)). The Qasper files in `eval/datasets/` are CC BY 4.0 (Dasigi et al., 2021, Allen Institute for AI); see [NOTICE](NOTICE).

@@ -1,4 +1,4 @@
-.PHONY: install lint format test run-app ingest help
+.PHONY: install lint format test verify run-app ingest help
 
 help:
 	@echo "Available targets:"
@@ -6,6 +6,7 @@ help:
 	@echo "  lint         Run ruff linter"
 	@echo "  format       Auto-fix ruff lint issues"
 	@echo "  test         Run test suite"
+	@echo "  verify       Recompute the README numbers from the committed run folders (needs only numpy)"
 	@echo "  run-app      Start the Streamlit UI (set ADVRAG_INDEX_DIR first)"
 	@echo "  ingest       Ingest the Qasper corpus into the LOCAL store (STRATEGY=recursive|semantic|layout)"
 
@@ -21,6 +22,9 @@ format:
 
 test:
 	pytest
+
+verify:
+	python scripts/verify_evidence.py
 
 run-app:
 	streamlit run app/streamlit_app.py

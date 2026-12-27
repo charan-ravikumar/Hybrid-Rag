@@ -28,6 +28,10 @@ jobs:
       - run: ruff check .
       - name: The run index is up to date
         run: python scripts/runs_index.py --check
+      - name: The published numbers match the committed evidence
+        run: |
+          pip install "$(tr -d '\r' < requirements.lock | grep -E '^numpy==')"
+          python scripts/verify_evidence.py
 
   types:
     name: mypy (rag_core)
