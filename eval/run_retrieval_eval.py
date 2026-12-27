@@ -45,6 +45,7 @@ from eval.gold_spans import GoldSpan, paragraph_index  # noqa: E402
 from eval.metrics import MATCH_THRESHOLD as OLD_THRESHOLD  # noqa: E402
 from eval.metrics import is_relevant as old_is_relevant  # noqa: E402  (the OLD token-F1 >= 0.25 metric, kept as a secondary column)
 from eval.official_metrics import RAW_DEV, evidence_f1_at_ks, load_references  # noqa: E402  (Qasper's official Evidence-F1)
+from eval.prereg import preregistration_info  # noqa: E402
 from rag.eval_metrics import (  # noqa: E402
     DEEP_KS,
     KS,
@@ -69,7 +70,6 @@ SETTING_LABELS = {
 TITLED_QUERY = 'In the paper "{title}": {question}'  # corpus_titled: no doc filter; the title is only in the query text
 PREREG_FILE = ROOT / "eval" / "PREREGISTRATION.md"
 PREREG_HASH_FILE = ROOT / "eval" / "PREREGISTRATION.sha256"
-PREREG_DEVIATIONS_MARKER = "## Deviations"
 STAGES = ("total", "route", "embed", "vector", "lexical", "fuse", "hydrate", "rerank")
 METRIC_KEYS = (
     [f"HitRate@{k}" for k in KS] + ["MRR", "nDCG@10"] + [f"DocHit@{k}" for k in KS] + [f"EvidenceRecall@{k}" for k in KS]
@@ -351,31 +351,6 @@ def summarize(rows: list[dict], arms: list[Arm], *, warmup: int, eval_mode: str 
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-def preregistration_info(path: Path, hash_file: Path) -> dict | None:
-    """sha256 of the pre-registration, recorded in every run's config.json.
-
-    ``sha256_original_text`` covers the text BEFORE a ``## Deviations`` section (appending deviations must not change
-    it); ``sha256_file`` covers the whole file. If a recorded hash exists and the original text no longer matches it,
-    the run is refused: the pre-registration may only be appended to.
-    """
-    path = Path(path)
-    if not path.exists():
-        return None
-    text = path.read_bytes()
-    data = text.replace(b"\r\n", b"\n")  # editors may rewrite line endings; the text is what is pinned
-    cut = data.find(("\n" + PREREG_DEVIATIONS_MARKER).encode())
-    original = (data if cut < 0 else data[:cut].rstrip() + b"\n").replace(b"\n", b"\r\n")  # canonical CRLF form, as first recorded
-    info = {"path": str(path), "sha256_original_text": hashlib.sha256(original).hexdigest(),
-            "sha256_file": hashlib.sha256(text).hexdigest(), "has_deviations_section": cut >= 0, "recorded_sha256": None}
-    hash_file = Path(hash_file)
-    if hash_file.exists():
-        info["recorded_sha256"] = hash_file.read_text(encoding="utf-8").split()[0]
-        if info["recorded_sha256"] != info["sha256_original_text"]:
-            raise SystemExit("REFUSED: the pre-registration text no longer matches its recorded sha256 "
-                             "(it may only be appended to, under '## Deviations').")
-    return info
 
 
 def write_run(out_root: Path, config: dict, rows: list[dict], summary: dict, *, started: datetime, split: str, eval_mode: str) -> Path:
