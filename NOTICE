@@ -1,0 +1,7 @@
+The code in this repository is licensed under the MIT license (see LICENSE).
+
+Third-party data: the Qasper files under eval/datasets/ (and the paper text and
+questions derived from them) are from Qasper (Dasigi et al., 2021) by the Allen
+Institute for AI, licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). They are not covered by the
+MIT license above.
