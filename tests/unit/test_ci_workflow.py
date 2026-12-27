@@ -60,4 +60,4 @@ def test_the_smoke_test_needs_no_model_cache_and_only_removes_its_own_volume():
 def test_every_ignored_advisory_is_a_single_id_with_a_reason():
     lines = (ROOT / ".github" / "pip-audit-ignore.txt").read_text(encoding="utf-8").splitlines()
     entries = [line for line in lines if line.strip() and not line.startswith("#")]
-    assert entries and all(re.fullmatch(r"PYSEC-\d{4}-\d+\s+# .{20,}", line) for line in entries)
+    assert entries and all(re.fullmatch(r"(PYSEC|CVE)-\d{4}-\d+\s+# .{20,}", line) for line in entries)

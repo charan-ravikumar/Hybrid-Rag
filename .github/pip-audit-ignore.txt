@@ -17,7 +17,7 @@ PYSEC-2026-4404    # CVE-2026-111186 heap buffer overflow in orjson.dumps() (str
 PYSEC-2026-4405    # CVE-2026-111189 use-after-free in orjson.loads() on a released memoryview
 PYSEC-2026-4406    # CVE-2026-120506 heap buffer overflow in orjson.dumps() when closing nested arrays
 
-# pillow 13.0.0 (the newest release on 2026-12-27; no fixed version is published). Overflow in ImageMath on a crafted TIFF.
+# pillow 13.0.0 (the newest release on 2026-12-27; no fixed version is published). A crafted TIFF can crash an ImageMath division.
 # No project code uses ImageMath. Ignored on the owner's instruction (2026-12-27).
 # Remove this line as soon as a fixed pillow is released: upgrade it in both lock files.
-CVE-2026-137940    # overflow in PIL.ImageMath
+CVE-2026-137940    # integer overflow in ImageMath divide and modulo crashes the process
