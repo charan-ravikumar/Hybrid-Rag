@@ -9,8 +9,8 @@ Two compositions share the ``Resources`` / ``SelfCheck`` types:
   through the adapters in ``app.remote`` and mirrors the API's self-check.
 
 Both NEVER raise: they return a ``Resources`` whose ``selfcheck`` lists every check (``Check(name, ok, detail, fatal)``). A failed FATAL check makes the UI
-show an error screen with the failed checks, never a stack trace. Missing Snowflake credentials or Langfuse keys are warnings, not failures: the app still shows passages (degraded mode)
-and the Observability tab has a ``no_keys`` state. Keys are only ever reported as booleans.
+show an error screen with the failed checks, never a stack trace. Missing Snowflake credentials are fatal (query embedding and answers both need Cortex); missing Langfuse keys are a warning,
+and the Observability tab then has a ``no_keys`` state. Keys are only ever reported as booleans.
 
 Index directory (server): ``ADVRAG_INDEX_DIR``, else ``CHROMA_LOCAL_PATH``, else a failed check (there is NO default: nothing opens a store you did not name).
 The retriever is shared by all requests and there is NO global lock: the lexical leg uses a pool of SQLite connections, embedding and
@@ -53,7 +53,7 @@ def copy_secrets_to_env(secrets: Mapping | None, env: dict | None = None, names=
             continue
         try:
             value = secrets[name] if secrets is not None and name in secrets else None
-        except Exception:  # noqa: BLE001: StreamlitSecretNotFoundError, a malformed file, ...
+        except Exception:  # noqa: BLE001 - StreamlitSecretNotFoundError, a malformed file, ...
             value = None
         if isinstance(value, str) and value.strip():
             env[name] = value.strip()
@@ -145,7 +145,7 @@ def ensure_hosted_api() -> str | None:
         _HOSTED.append(start)
     try:
         _HOSTED[0]()
-    except Exception as exc:  # noqa: BLE001: the page then shows its own "API cannot be reached" screen
+    except Exception as exc:  # noqa: BLE001 - the page then shows its own "API cannot be reached" screen
         return str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
     return None
 
@@ -315,7 +315,7 @@ def _open_qdrant_index(cfg, env, f: Factories, settings, res: Resources, check: 
         store, lexical = f.open_qdrant(cfg, env)
         n_store, n_lex = store.count(), lexical.count()
         verified, model = store.verified_chunks(), store.get_embed_model()
-    except Exception as exc:  # noqa: BLE001: QdrantStoreError never holds the address or the key
+    except Exception as exc:  # noqa: BLE001 - QdrantStoreError never holds the address or the key
         check.add("Vector store and lexical index open", False, _short(exc))
         return None
     res.index_dir = f"qdrant:{store.name}"
@@ -343,7 +343,7 @@ def build_resources(cfg, env: Mapping | None = None, *, factories: Factories | N
     res = Resources(settings=settings, selfcheck=check)
     try:
         res.artifacts = load_artifacts(settings.results_path, settings.papers_path, root)
-    except Exception as exc:  # noqa: BLE001: load_artifacts is defensive; this is the last resort
+    except Exception as exc:  # noqa: BLE001 - load_artifacts is defensive; this is the last resort
         res.artifacts = Artifacts(problems=[f"artifacts could not be loaded ({type(exc).__name__})"])
     keys = {n: bool(env.get(n)) for n in ("SNOWFLAKE_ACCOUNT_URL", "SNOWFLAKE_PAT", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY")}
     res.llm_key_present = keys["SNOWFLAKE_ACCOUNT_URL"] and keys["SNOWFLAKE_PAT"]

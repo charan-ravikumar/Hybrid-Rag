@@ -8,7 +8,7 @@ Secrets: the Qdrant and Snowflake names only. `/v1/ready` reports Cortex reachab
 ## Create the app
 
 1. At <https://share.streamlit.io>, sign in with GitHub and choose **Create app**.
-2. Repository `charan-ravikumar/Advanced-Rag`, branch `main`, **Main file path** `app/cloud_app.py`.
+2. Repository `charan-ravikumar/Hybrid-Rag`, branch `main`, **Main file path** `app/cloud_app.py`.
 3. **Advanced settings**: Python **3.13**. Paste the secrets below with your own values, then deploy.
 
 ```toml
