@@ -1,5 +1,7 @@
 """RagService.passages_only: retrieval without any LLM call (the daily-budget view) and the shared retrieval arguments."""
 
+import asyncio
+
 import pytest
 
 from rag_core.config import RagConfig
@@ -46,3 +48,32 @@ def test_a_custom_code_and_message_can_be_given():
     svc, *_ = make()
     r = svc.passages_only(Q, code="session_cap", message="custom")
     assert r.answer == "custom" and r.errors[0].code == "session_cap"
+
+
+class CountingExpander:
+    """Stands in for the served HyDE transform: every call would be one paid model call."""
+
+    identity = "hyde:fake:v1"
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, question):
+        self.calls.append(question)
+        return [("a hypothetical passage", "document")]
+
+
+def test_the_entry_points_that_promise_no_model_call_do_not_run_the_query_expander():
+    """Regression: the over-budget view and ``POST /v1/retrieve`` used to run HyDE, a model call outside the daily budget."""
+    svc, retriever, *_ = make()
+    svc.query_expander = CountingExpander()
+    svc.passages_only(Q)
+    asyncio.run(svc.aretrieve_sources(Q))
+    assert svc.query_expander.calls == [] and all("extra_queries" not in call for call in retriever.calls)
+
+
+def test_the_answer_pipeline_still_searches_with_the_expanded_query():
+    svc, retriever, *_ = make()
+    svc.query_expander = CountingExpander()
+    list(svc.answer_stream(Q))
+    assert svc.query_expander.calls == [Q] and retriever.calls[0]["extra_queries"] == [("a hypothetical passage", "document")]
