@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/charan-ravikumar/Hybrid-Rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/charan-ravikumar/Hybrid-Rag/actions/workflows/ci.yml)
 
+**[Live demo](https://advanced-rag.streamlit.app/)** (free hosting: if it is asleep, press the wake-up button and wait about a minute)
+
 Ask a question about a research paper and get an answer in which every claim carries a word-for-word quote that code has checked against the source. The system says so when the paper does not contain the answer.
 
 The project covers the whole path: ingestion, hybrid retrieval, a guarded LLM gateway, an async API, a UI, and an evaluation that decided which techniques to keep. Several popular ones were measured and left out.
