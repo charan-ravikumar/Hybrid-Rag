@@ -216,7 +216,7 @@ class LLMGateway:
                         if final is not None and final.finish_reason == "length":  # the budget went into reasoning: about the question, not the provider
                             raise ProviderError("length", "the output budget was spent before any text was written", error_class="LengthWithoutText")
                         raise ProviderError("other", "the provider returned no text", error_class="EmptyResponse")
-                except Exception as exc:  # noqa: BLE001: classified below; GeneratorExit/KeyboardInterrupt pass through
+                except Exception as exc:  # noqa: BLE001 - classified below; GeneratorExit/KeyboardInterrupt pass through
                     err = as_provider_error(exc)
                     attempts.append(AttemptRecord(provider=provider.name, model=provider.model, attempt=attempt,
                                                   latency_ms=(self._clock() - t0) * 1000, outcome="error", error_class=err.error_class,

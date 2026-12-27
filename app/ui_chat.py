@@ -234,7 +234,7 @@ def submit(res, question: str, scope: str, paper_id: str | None) -> None:
     turn.result, turn.kind = result, classify(result)
     try:
         service.flush_traces()
-    except Exception:  # noqa: BLE001: tracing must never break the page
+    except Exception:  # noqa: BLE001 - tracing must never break the page
         pass
 
 

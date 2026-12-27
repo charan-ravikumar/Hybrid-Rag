@@ -93,7 +93,7 @@ def submit_score(trace_id: str | None, name: str, value: Any, comment: str | Non
             kwargs["comment"] = mask_text(comment, COMMENT_MAX_CHARS)
         client.create_score(**kwargs)
         return True
-    except Exception:  # noqa: BLE001: fail open
+    except Exception:  # noqa: BLE001 - fail open
         return False
 
 
@@ -157,7 +157,7 @@ def record_feedback(store: FeedbackStore | None, request_id: str | None, trace_i
         if store is not None and request_id:
             store.save(request_id, USER_FEEDBACK, int(value), mask_text(comment, COMMENT_MAX_CHARS) if comment else None, trace_id or None)
             saved = True
-    except Exception:  # noqa: BLE001: a broken local store must not stop the forwarding
+    except Exception:  # noqa: BLE001 - a broken local store must not stop the forwarding
         saved = False
     forwarded = submit_feedback(trace_id, value, comment, client_factory=client_factory) if trace_id else False
     if forwarded and saved and store is not None and request_id:  # saved implies both; stated for the type checker

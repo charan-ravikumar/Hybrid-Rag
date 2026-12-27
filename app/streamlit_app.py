@@ -70,7 +70,7 @@ def main() -> None:
         st.stop()
     try:
         res = bootstrap.get_resources()
-    except Exception as exc:  # noqa: BLE001: build_resources does not raise; this is the last resort and still shows no stack trace
+    except Exception as exc:  # noqa: BLE001 - build_resources does not raise; this is the last resort and still shows no stack trace
         theme.header(TITLE, SUBTITLE)
         st.error(f"The app could not start ({type(exc).__name__}).")
         st.stop()

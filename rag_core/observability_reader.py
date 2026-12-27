@@ -109,7 +109,7 @@ class ObservabilityReader:
                 self._used += 1
                 self.queries_sent += 1
             code, body = self._get(f"{base}/api/public/v2/metrics", {"query": json.dumps(query)}, (public, secret), self.timeout_s)
-        except Exception as exc:  # noqa: BLE001: a network error is a status, not an exception
+        except Exception as exc:  # noqa: BLE001 - a network error is a status, not an exception
             result = ("unavailable", None, f"request failed ({type(exc).__name__})")
         else:
             if code == 200 and isinstance(body, dict):
@@ -138,7 +138,7 @@ class ObservabilityReader:
             return Panel("no_data", empty, as_of, "no observations in the selected window")
         try:
             return Panel("ok", build(rows), as_of)
-        except Exception as exc:  # noqa: BLE001: an unexpected response shape is a status too
+        except Exception as exc:  # noqa: BLE001 - an unexpected response shape is a status too
             return Panel("unavailable", empty, as_of, f"unexpected response shape ({type(exc).__name__})")
 
     @staticmethod

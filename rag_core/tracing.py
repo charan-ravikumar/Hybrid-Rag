@@ -229,7 +229,7 @@ class _SafeHandle:
     def update(self, **attrs: Any) -> None:
         try:
             self._inner.update(**attrs)
-        except Exception:  # noqa: BLE001: observability must never break an answer
+        except Exception:  # noqa: BLE001 - observability must never break an answer
             self._stats.bump("errors")
 
 

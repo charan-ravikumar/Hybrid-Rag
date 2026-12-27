@@ -40,7 +40,7 @@ def http_json(method: str, url: str, headers: dict, body: dict | None = None, ti
     request = urllib.request.Request(url, method=method, headers={"Content-Type": "application/json", "User-Agent": "keepalive/1.0", **headers},
                                      data=None if body is None else json.dumps(body).encode("utf-8"))
     try:
-        with urllib.request.urlopen(request, timeout=timeout, context=tls_context()) as reply:  # noqa: S310: scheme checked by the caller
+        with urllib.request.urlopen(request, timeout=timeout, context=tls_context()) as reply:  # noqa: S310 - scheme checked by the caller
             return json.loads(reply.read() or b"{}")
     except urllib.error.HTTPError as exc:
         raise PingError(f"HTTP {exc.code}") from None
