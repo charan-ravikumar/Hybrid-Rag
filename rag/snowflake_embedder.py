@@ -74,7 +74,7 @@ class VectorCache:
             for i in range(0, len(keys), 500):
                 part = keys[i : i + 500]
                 marks = ",".join("?" * len(part))
-                for k, v in self._db.execute(f"SELECT k, v FROM vectors WHERE k IN ({marks})", part):  # noqa: S608: only placeholders are formatted
+                for k, v in self._db.execute(f"SELECT k, v FROM vectors WHERE k IN ({marks})", part):  # noqa: S608 - only placeholders are formatted
                     found[k] = np.frombuffer(v, dtype=np.float32).copy()
         return found
 

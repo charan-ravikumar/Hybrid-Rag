@@ -39,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
         while time.monotonic() < end:
             try:
                 store.query([0.0, 1.0], k=1)
-            except Exception:  # noqa: BLE001: the failure is the point
+            except Exception:  # noqa: BLE001 - the failure is the point
                 failed += 1
             time.sleep(args.every)
     finally:

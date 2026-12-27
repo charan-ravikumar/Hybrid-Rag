@@ -80,7 +80,7 @@ def error_code(response) -> str:
     try:
         body = response.json()
         return str((body.get("error") or body)["code"])
-    except Exception:  # noqa: BLE001: a body that cannot be read is still a failed request
+    except Exception:  # noqa: BLE001 - a body that cannot be read is still a failed request
         return "unknown"
 
 
@@ -92,7 +92,7 @@ async def one(client, url: str, question: str, scheduled: float, out: list[dict]
         status: int | str = response.status_code
         if status != 200:  # tells a full queue (overloaded) from a failed search (retrieval_failed)
             extra = {"error_code": error_code(response)}
-    except Exception as exc:  # noqa: BLE001: a timeout or a refused connection is a failed request, recorded by its class
+    except Exception as exc:  # noqa: BLE001 - a timeout or a refused connection is a failed request, recorded by its class
         status = type(exc).__name__
     out.append({"status": status, "latency_ms": (time.perf_counter() - scheduled) * 1000, "send_lag_ms": (sent - scheduled) * 1000, **extra})
 

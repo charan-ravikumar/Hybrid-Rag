@@ -32,7 +32,7 @@ def test_closing_a_stream_during_the_half_open_trial_does_not_wedge_the_breaker(
     gateway = LLMGateway([provider], max_attempts=1, breaker_threshold=1, breaker_cooldown_s=10, clock=lambda: now[0], sleep=lambda s: None)
     try:
         list(gateway.stream([]))
-    except Exception:  # noqa: BLE001: the failure that opens the breaker
+    except Exception:  # noqa: BLE001 - the failure that opens the breaker
         pass
     assert gateway.breakers["p"].state == "open"
     now[0] = 11.0

@@ -51,7 +51,7 @@ def _raise_for_error(response) -> None:
     try:
         error = response.json()["error"]
         code, message = str(error["code"]), str(error["message"])
-    except Exception:  # noqa: BLE001: a proxy's HTML page or an empty body
+    except Exception:  # noqa: BLE001 - a proxy's HTML page or an empty body
         pass
     retry = None
     try:
@@ -78,7 +78,7 @@ class ApiClient:
         headers = {SESSION_HEADER: session_id} if session_id else None
         try:
             return self._client().request(method, path, json=json, params=params, headers=headers, timeout=timeout or self.timeout_s)
-        except Exception as exc:  # noqa: BLE001: httpx.TransportError and friends
+        except Exception as exc:  # noqa: BLE001 - httpx.TransportError and friends
             raise ApiUnavailable(type(exc).__name__) from None
 
     # ---- operations ------------------------------------------------------------------------------------------------------------------
@@ -88,7 +88,7 @@ class ApiClient:
         if response.status_code in (200, 503):
             try:
                 return ReadyResponse.model_validate(response.json())
-            except Exception:  # noqa: BLE001: a 503 from a proxy has no such body
+            except Exception:  # noqa: BLE001 - a 503 from a proxy has no such body
                 pass
         _raise_for_error(response)
         raise ApiUnavailable("UnexpectedResponse")
@@ -145,7 +145,7 @@ class ApiClient:
                     yield event
         except (ApiError, ApiUnavailable):
             raise
-        except Exception as exc:  # noqa: BLE001: a dropped connection or a malformed event
+        except Exception as exc:  # noqa: BLE001 - a dropped connection or a malformed event
             raise ApiUnavailable(type(exc).__name__) from None
         finally:
             response.close()

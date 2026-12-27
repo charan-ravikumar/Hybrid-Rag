@@ -74,7 +74,7 @@ def push_scores(rows: Sequence[dict], tracer, *, client_factory=None) -> dict:
         if client_factory is None:
             from rag_core.langfuse_client import get_langfuse_client as client_factory
         client = client_factory()
-    except Exception:  # noqa: BLE001: tracing must never fail a run
+    except Exception:  # noqa: BLE001 - tracing must never fail a run
         return {"traced_answers": traced, "scores_sent": 0, "scores_failed": 0, "client": "unavailable"}
     for r in rows:
         if not r.get("trace_id") or client is None:

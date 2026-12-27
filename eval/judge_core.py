@@ -115,7 +115,7 @@ def parse_reply(text: str, response_model: Any):
         raise JudgeError("empty reply")
     try:
         return response_model.model_validate_json(cleaned)
-    except Exception as exc:  # noqa: BLE001: pydantic ValidationError or JSON error; the class name is enough
+    except Exception as exc:  # noqa: BLE001 - pydantic ValidationError or JSON error; the class name is enough
         raise JudgeError(f"reply does not match {response_model.__name__} ({type(exc).__name__})") from None
 
 

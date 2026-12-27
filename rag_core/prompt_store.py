@@ -107,7 +107,7 @@ class LangfusePromptStore:
             raise ValueError(f"unknown prompt name {name!r}; choose from {sorted(NAME_TO_MODE)}")
         try:
             return self._resolve(name)
-        except Exception as exc:  # noqa: BLE001: fail open, whatever happens
+        except Exception as exc:  # noqa: BLE001 - fail open, whatever happens
             return self._fallback(name, "fetch_error", f"internal:{type(exc).__name__}")
 
     def _resolve(self, name: str) -> ResolvedPrompt:
@@ -129,7 +129,7 @@ class LangfusePromptStore:
         try:
             prompt = client.get_prompt(name, type="chat", cache_ttl_seconds=int(self.cfg.cache_ttl_seconds),
                                        fetch_timeout_seconds=max(1, math.ceil(self.cfg.fetch_timeout_seconds)), max_retries=0, **kwargs)
-        except Exception as exc:  # noqa: BLE001: a slow or unreachable Langfuse must never block an answer
+        except Exception as exc:  # noqa: BLE001 - a slow or unreachable Langfuse must never block an answer
             return self._remember_failure(name, f"fetch_failed:{type(exc).__name__}")
         if getattr(prompt, "is_fallback", False):
             return self._remember_failure(name, "fetch_failed:sdk_fallback")

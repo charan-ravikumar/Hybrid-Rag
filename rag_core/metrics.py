@@ -58,7 +58,7 @@ def configure(env: Mapping[str, str] | None = None, *, reader: Any = None, inter
 
             reader = PeriodicExportingMetricReader(OTLPMetricExporter(), export_interval_millis=int(interval_s * 1000))
         _active = _Metrics(reader, env.get("OTEL_SERVICE_NAME") or "advrag")
-    except Exception:  # noqa: BLE001: fail open
+    except Exception:  # noqa: BLE001 - fail open
         return False
     for dependency in DEPENDENCIES:  # a series must exist at 0 before its first error, or increase() cannot see that error
         _add("dependency.errors", 0, dependency=dependency)

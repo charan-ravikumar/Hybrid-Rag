@@ -152,7 +152,7 @@ def server_memory() -> dict | None:
         url = check_qdrant_url(os.environ[URL_VARIABLE].strip()).rstrip("/")
         reply = httpx.get(f"{url}/metrics", headers={"api-key": os.environ.get(KEY_VARIABLE, "").strip()}, timeout=30)
         reply.raise_for_status()
-    except Exception:  # noqa: BLE001: optional information; nothing of the request is shown
+    except Exception:  # noqa: BLE001 - optional information; nothing of the request is shown
         return None
     out = {}
     for line in reply.text.splitlines():
